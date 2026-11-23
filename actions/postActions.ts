@@ -4,6 +4,8 @@ import prisma from "@/lib/prisma";
 import { Post } from "@/lib/generated/prisma/client";
 import createCommentSchema from "@/schemas/createCommentSchema";
 import { generateEmbedding } from "@/lib/ai";
+import { getOrSetCache } from "@/lib/redis";
+import { cache } from "react";
 
 export async function createPost(data: CreatePostFields) {
     const user = await prisma.user.findUnique({
@@ -20,13 +22,35 @@ export async function createPost(data: CreatePostFields) {
     console.log("POST CREATED: ", post);
 }
 export async function fetchPosts({ page, limit, filters, currentUserId, query }: FetchPostFields) {
-    if (query && query.trim() !== "") {
-        const embedding = await generateEmbedding(query);
-        const vectorString = `[${embedding.join(",")}]`;
-        const offset = (page - 1) * limit;
+    const trimmedQuery = query?.trim() ?? "";
+    const feedType: FeedType = filters?.feed ?? "latest";
 
-        // Clean raw SQL query without nested queryRaw calls
-        const posts = await prisma.$queryRaw<any[]>`
+    // Personal feeds depend directly on currentUserId
+    if (!trimmedQuery && (feedType === "viewed" || feedType === "bookmarked")) {
+        if (!currentUserId) {
+            return { posts: [], nextPage: null };
+        }
+        // Keep your viewed/bookmarked Prisma logic here (or cache per userClerkId)
+    }
+    const filterKey = [
+        `feed=${feedType}`,
+        `clerk=${filters?.clerkId ?? ""}`,
+        `post=${filters?.postId ?? ""}`,
+        `q=${encodeURIComponent(trimmedQuery)}`
+    ].join(":");
+    const cacheKey: string = `fetchPosts:${filterKey}:limit=${limit}:page=${page}`
+    try {
+        const cachedPayload = await getOrSetCache({
+            key: cacheKey,
+            ttlSeconds: 300,
+            fetcher: async () => {
+                if (query && query.trim() !== "") {
+                    const embedding = await generateEmbedding(query);
+                    const vectorString = `[${embedding.join(",")}]`;
+                    const offset = (page - 1) * limit;
+
+                    // Clean raw SQL query without nested queryRaw calls
+                    const posts = await prisma.$queryRaw<any[]>`
             SELECT 
                 p.id, 
                 p.title, 
@@ -38,11 +62,11 @@ export async function fetchPosts({ page, limit, filters, currentUserId, query }:
                 (SELECT COUNT(*)::int FROM "Like" l WHERE l."postId" = p.id) as "likesCount",
                 (SELECT COUNT(*)::int FROM "Comment" c WHERE c."postId" = p.id) as "commentsCount",
                 ${currentUserId
-                ? prisma.$queryRaw`EXISTS(SELECT 1 FROM "Like" l WHERE l."postId" = p.id AND l."userClerkId" = ${currentUserId})`
-                : prisma.$queryRaw`false`} as "isLiked",
+                            ? prisma.$queryRaw`EXISTS(SELECT 1 FROM "Like" l WHERE l."postId" = p.id AND l."userClerkId" = ${currentUserId})`
+                            : prisma.$queryRaw`false`} as "isLiked",
                 ${currentUserId
-                ? prisma.$queryRaw`EXISTS(SELECT 1 FROM "Bookmark" b WHERE b."postId" = p.id AND b."userClerkId" = ${currentUserId})`
-                : prisma.$queryRaw`false`} as "isBookMarked",
+                            ? prisma.$queryRaw`EXISTS(SELECT 1 FROM "Bookmark" b WHERE b."postId" = p.id AND b."userClerkId" = ${currentUserId})`
+                            : prisma.$queryRaw`false`} as "isBookMarked",
                 1 - (p.vector <=> ${vectorString}::vector) as similarity
             FROM "Post" p
             JOIN "User" u ON p."userClerkId" = u."clerkId"
@@ -51,30 +75,95 @@ export async function fetchPosts({ page, limit, filters, currentUserId, query }:
             LIMIT ${limit + 1} OFFSET ${offset};
         `;
 
-        const hasMore = posts.length > limit;
-        if (hasMore) posts.pop();
+                    const hasMore = posts.length > limit;
+                    if (hasMore) posts.pop();
 
-        const nextPage = hasMore ? page + 1 : null;
-        return { posts, nextPage };
-    }
+                    const nextPage = hasMore ? page + 1 : null;
+                    return { posts, nextPage };
+                }
 
-    const feedType: FeedType = filters?.feed ?? "latest";
+                const feedType: FeedType = filters?.feed ?? "latest";
 
-    if (feedType === "viewed") {
-        if (!currentUserId) {
-            return { posts: [], nextPage: null };
-        }
+                if (feedType === "viewed") {
+                    if (!currentUserId) {
+                        return { posts: [], nextPage: null };
+                    }
 
-        try {
-            const viewedEntries = await prisma.viewedPost.findMany({
-                skip: (page - 1) * limit,
-                take: limit + 1,
-                orderBy: { createdAt: 'desc' },
-                where: { userClerkId: currentUserId },
-                include: {
-                    post: {
+                    try {
+                        const viewedEntries = await prisma.viewedPost.findMany({
+                            skip: (page - 1) * limit,
+                            take: limit + 1,
+                            orderBy: { createdAt: 'desc' },
+                            where: { userClerkId: currentUserId },
+                            include: {
+                                post: {
+                                    include: {
+                                        _count: { select: { likes: true, comments: true } },
+                                        // likes: currentUserId ? {
+                                        //     where: { userClerkId: currentUserId },
+                                        //     select: { userClerkId: true }
+                                        // } : false,
+                                        user: { select: { username: true } },
+                                        // bookmarks: currentUserId ? {
+                                        //     where: { userClerkId: currentUserId },
+                                        //     select: { userClerkId: true }
+                                        // } : false,
+                                    }
+                                }
+                            }
+                        });
+
+                        const hasMore = viewedEntries.length > limit;
+                        if (hasMore) viewedEntries.pop();
+
+                        const formattedPosts = viewedEntries.map((entry) => {
+                            const post = entry.post;
+                            return {
+                                ...post,
+                                //isLiked: post.likes ? post.likes.length > 0 : false,
+                                likesCount: post._count.likes,
+                                commentsCount: post._count.comments,
+
+                            };
+                        });
+
+                        const nextPage = hasMore ? page + 1 : null;
+                        return { posts: formattedPosts, nextPage };
+                    } catch (err) {
+                        throw new Error((err as Error).message);
+                    }
+                }
+
+                let orderByClause: any = { createdAt: 'desc' };
+                let whereClause: any = {};
+
+                if (feedType === "popular") {
+                    orderByClause = { likes: { _count: "desc" } };
+                } else if (feedType === "explore") {
+                    orderByClause = { comments: { _count: 'desc' } };
+                }
+
+                if (filters?.clerkId) { whereClause.userClerkId = filters?.clerkId; }
+                if (filters?.postId) { whereClause.id = filters?.postId; }
+                if (filters?.feed === "bookmarked") {
+                    if (!currentUserId) {
+                        return { posts: [], nextPage: null };
+                    }
+                    whereClause.bookmarks = {
+                        some: { userClerkId: currentUserId }
+                    };
+                }
+
+                try {
+                    const posts = await prisma.post.findMany({
+                        skip: (page - 1) * limit,
+                        take: limit + 1,
+                        orderBy: orderByClause,
+                        where: whereClause,
                         include: {
-                            _count: { select: { likes: true, comments: true } },
+                            _count: {
+                                select: { likes: true, comments: true }
+                            },
                             likes: currentUserId ? {
                                 where: { userClerkId: currentUserId },
                                 select: { userClerkId: true }
@@ -85,99 +174,72 @@ export async function fetchPosts({ page, limit, filters, currentUserId, query }:
                                 select: { userClerkId: true }
                             } : false,
                         }
+                    });
+
+                    const hasMore = posts.length > limit;
+
+                    const formattedPosts = posts.map((post) => ({
+                        ...post,
+                        // isLiked: post.likes ? post.likes.length > 0 : false,
+                        likesCount: post._count.likes,
+                        commentsCount: post._count.comments,
+                        // likes: undefined,
+                        // _count: undefined,
+                        // username: post.user.username,
+                        // isBookMarked: post.bookmarks ? post.bookmarks.length > 0 : false
+                    }));
+
+                    if (hasMore) {
+                        formattedPosts.pop(); // Fixed: pop from formattedPosts instead of raw posts
                     }
+
+                    const nextPage = hasMore ? page + 1 : null;
+
+                    return { posts: formattedPosts, nextPage };
+                } catch (err) {
+                    throw new Error((err as Error).message);
                 }
-            });
+            }
+        })
 
-            const hasMore = viewedEntries.length > limit;
-            if (hasMore) viewedEntries.pop();
-
-            const formattedPosts = viewedEntries.map((entry) => {
-                const post = entry.post;
-                return {
-                    ...post,
-                    isLiked: post.likes ? post.likes.length > 0 : false,
-                    likesCount: post._count.likes,
-                    commentsCount: post._count.comments,
-                    likes: undefined,
-                    _count: undefined,
-                    username: post.user.username,
-                    isBookMarked: post.bookmarks ? post.bookmarks.length > 0 : false
-                };
-            });
-
-            const nextPage = hasMore ? page + 1 : null;
-            return { posts: formattedPosts, nextPage };
-        } catch (err) {
-            throw new Error((err as Error).message);
+        if (!currentUserId || cachedPayload.posts.length === 0) {
+            return {
+                posts: cachedPayload.posts.map((p: any) => ({
+                    ...p,
+                    isLiked: false,
+                    isBookMarked: false,
+                })),
+                nextPage: cachedPayload.nextPage,
+            };
         }
-    }
 
-    let orderByClause: any = { createdAt: 'desc' };
-    let whereClause: any = {};
+        const postIds = cachedPayload.posts.map((p: any) => p.id);
+        const [userLikes, userBookmarks] = await Promise.all([
+            prisma.like.findMany({
+                where: { userClerkId: currentUserId, postId: { in: postIds } },
+                select: { postId: true },
+            }),
+            prisma.bookmark.findMany({
+                where: { userClerkId: currentUserId, postId: { in: postIds } },
+                select: { postId: true },
+            }),
+        ]);
+        const likedSet = new Set(userLikes.map((l) => l.postId));
+        const bookmarkedSet = new Set(userBookmarks.map((b) => b.postId));
 
-    if (feedType === "popular") {
-        orderByClause = { likes: { _count: "desc" } };
-    } else if (feedType === "explore") {
-        orderByClause = { comments: { _count: 'desc' } };
-    }
-
-    if (filters?.clerkId) { whereClause.userClerkId = filters?.clerkId; }
-    if (filters?.postId) { whereClause.id = filters?.postId; }
-    if (filters?.feed === "bookmarked") {
-        if (!currentUserId) {
-            return { posts: [], nextPage: null };
-        }
-        whereClause.bookmarks = {
-            some: { userClerkId: currentUserId }
+        return {
+            posts: cachedPayload.posts.map((p: any) => ({
+                ...p,
+                isLiked: likedSet.has(p.id),
+                isBookMarked: bookmarkedSet.has(p.id),
+            })),
+            nextPage: cachedPayload.nextPage,
         };
     }
-
-    try {
-        const posts = await prisma.post.findMany({
-            skip: (page - 1) * limit,
-            take: limit + 1,
-            orderBy: orderByClause,
-            where: whereClause,
-            include: {
-                _count: {
-                    select: { likes: true, comments: true }
-                },
-                likes: currentUserId ? {
-                    where: { userClerkId: currentUserId },
-                    select: { userClerkId: true }
-                } : false,
-                user: { select: { username: true } },
-                bookmarks: currentUserId ? {
-                    where: { userClerkId: currentUserId },
-                    select: { userClerkId: true }
-                } : false,
-            }
-        });
-
-        const hasMore = posts.length > limit;
-
-        const formattedPosts = posts.map((post) => ({
-            ...post,
-            isLiked: post.likes ? post.likes.length > 0 : false,
-            likesCount: post._count.likes,
-            commentsCount: post._count.comments,
-            likes: undefined,
-            _count: undefined,
-            username: post.user.username,
-            isBookMarked: post.bookmarks ? post.bookmarks.length > 0 : false
-        }));
-
-        if (hasMore) {
-            formattedPosts.pop(); // Fixed: pop from formattedPosts instead of raw posts
-        }
-
-        const nextPage = hasMore ? page + 1 : null;
-
-        return { posts: formattedPosts, nextPage };
-    } catch (err) {
-        throw new Error((err as Error).message);
+    catch (e: any) {
+        throw new Error((e as Error).message)
     }
+
 }
 
 export async function likePost({ clerkId, postId }: LikePostFields) {
@@ -224,30 +286,71 @@ export async function getPostById({ currentUserId, postId }: GetPostByIdFields) 
     if (!postId) {
         throw new Error(`USERID OR POSTID NULL IN getPostById! ${currentUserId} ${postId}`)
     }
-    const post = await prisma.post.findUnique({
-        where: { id: postId },
-        include: {
-            _count: {
-                select: { likes: true, comments: true }
-            },
-            likes: currentUserId ? { where: { userClerkId: currentUserId }, select: { userClerkId: true } } : false,
-            user: { select: { username: true } },
-            bookmarks: currentUserId ? { where: { userClerkId: currentUserId }, select: { userClerkId: true } } : false
+    try {
+        const cacheKey: string = `getPostById:id=${postId}`
+        const post = await getOrSetCache({
+            key: cacheKey,
+            ttlSeconds: 300,
+            fetcher: async () => {
+                const post = await prisma.post.findUnique({
+                    where: { id: postId },
+                    include: {
+                        _count: {
+                            select: { likes: true, comments: true }
+                        },
+                        // likes: currentUserId ? { where: { userClerkId: currentUserId }, select: { userClerkId: true } } : false,
+                        user: { select: { username: true } },
+                        //  bookmarks: currentUserId ? { where: { userClerkId: currentUserId }, select: { userClerkId: true } } : false
+                    }
+                });
+                return post;
+            }
+        })
+        // if (!cachedPayload) {
+        //     return null
+        // }
+        let isLiked = false
+        let isBookmarked = false
+        if (currentUserId) {
+            const [userLike, userBookmark] = await Promise.all([
+                prisma.like.findFirst({
+                    where: { userClerkId: currentUserId, postId: postId },
+                    select: { postId: true }
+                }),
+                prisma.bookmark.findFirst({
+                    where: { userClerkId: currentUserId, postId: postId },
+                    select: { postId: true }
+                }),
+            ])
+            isLiked = Boolean(userLike)
+            isBookmarked = Boolean(userBookmark)
         }
-    });
 
-    const formattedPost = {
-        ...post,
-        likesCount: post?._count.likes,
-        commentsCount: post?._count.comments,
-        isLiked: post?.likes ? post.likes.length > 0 : false,
-        _count: undefined,
-        likes: undefined,
-        username: post?.user.username,
-        isBookMarked: post?.bookmarks ? post.bookmarks.length > 0 : false,
-    };
 
-    return formattedPost;
+        const formattedPost = {
+            ...post,
+            likesCount: post?._count.likes,
+            commentsCount: post?._count.comments,
+            //isLiked: post?.likes ? post.likes.length > 0 : false,
+            isLiked: isLiked,
+            _count: undefined,
+            likes: undefined,
+            username: post?.user.username,
+            //isBookMarked: post?.bookmarks ? post.bookmarks.length > 0 : false,
+            isBookMarked: isBookmarked
+        };
+
+        return formattedPost;
+        // return {
+        //     ...cachedPayload,
+        //     isLiked,
+        //     isBookmarked
+        // }
+    }
+    catch (e: any) {
+        throw new Error((e as Error).message)
+    }
+
 }
 
 export async function createComment(data: CreateCommentFields) {
@@ -279,38 +382,51 @@ export async function createComment(data: CreateCommentFields) {
 }
 
 export async function fetchCommentsFromPost({ page, limit, postId, userId }: FetchCommentsFromPostFields) {
+    const cacheKey: string = `postComments:${postId}:page=${page}:limit=${limit}`
     try {
-        const comments = await prisma.comment.findMany({
-            where: { postId: postId },
-            skip: (page - 1) * limit,
-            take: limit + 1,
-            orderBy: {
-                createdAt: "desc"
-            },
-            include: {
-                user: {
-                    select: { clerkId: true, username: true }
+        const cachedPayload = await getOrSetCache({
+            key: cacheKey,
+            ttlSeconds: 300,
+            fetcher: async () => {
+                const comments = await prisma.comment.findMany({
+                    where: { postId: postId },
+                    skip: (page - 1) * limit,
+                    take: limit + 1,
+                    orderBy: {
+                        createdAt: "desc"
+                    },
+                    include: {
+                        user: {
+                            select: { clerkId: true, username: true }
+                        }
+                    }
+
+                });
+
+                const hasMore = comments.length > limit
+                if (hasMore) {
+                    comments.pop()
                 }
+
+                const nextPage = hasMore ? page + 1 : null
+
+                const formattedComments = comments.map((comment) => ({
+                    ...comment,
+                    username: comment.user.username,
+                }));
+
+                return { comments: formattedComments, nextPage }
             }
-
-        });
-
-        const hasMore = comments.length > limit
-        if (hasMore) {
-            comments.pop()
-        }
-
-        const nextPage = hasMore ? page + 1 : null
-
-        const formattedComments = comments.map((comment) => ({
+        })
+        const commentsForUser = cachedPayload.comments.map((comment) => ({
             ...comment,
-            username: comment.user.username,
-            isByUser: comment.user.clerkId == userId,
+            isByUser: comment.user.clerkId === userId,
             user: undefined
-
-        }));
-
-        return { comments: formattedComments, nextPage }
+        }))
+        return {
+            comments: commentsForUser,
+            nextPage: cachedPayload.nextPage
+        }
 
     }
     catch (e) {

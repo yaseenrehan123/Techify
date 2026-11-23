@@ -173,6 +173,12 @@ export type DeleteCommentFields = {
     clerkId: string,
     commentId: string,
 }
+//FUNCTION PROPS 
+export type GetOrSetCacheFields<T> = {
+    key: string,
+    ttlSeconds: number,
+    fetcher: () => Promise<T>
+}
 //RETURN FUNCTION TYPE
 export type PostWithRelations = Awaited<ReturnType<typeof getPostById>>
 export type FetchPostsReturn = Awaited<ReturnType<typeof fetchPosts>>
