@@ -6,18 +6,23 @@ import createCommentSchema from "@/schemas/createCommentSchema";
 import { generateEmbedding } from "@/lib/ai";
 import { getOrSetCache } from "@/lib/redis";
 import { cache } from "react";
+import { db } from "@/src/prisma/db"
 
 export async function createPost(data: CreatePostFields) {
-    const user = await prisma.user.findUnique({
-        where: { clerkId: data.userClerkId }
-    });
+    const user = await db.orm.public.User.where({ clerkId: data.userClerkId }).first();
+    // const user = await prisma.user.findUnique({
+    //     where: { clerkId: data.userClerkId }
+    // });
     if (!user) {
         throw new Error("USER DOES NOT EXIST!")
     }
 
-    const post = await prisma.post.create({
+    const post = await db.orm.public.Post.create({
         data: data
-    });
+    })
+    // const post = await prisma.post.create({
+    //     data: data
+    // });
 
     console.log("POST CREATED: ", post);
 }
@@ -50,31 +55,64 @@ export async function fetchPosts({ page, limit, filters, currentUserId, query }:
                     const offset = (page - 1) * limit;
 
                     // Clean raw SQL query without nested queryRaw calls
-                    const posts = await prisma.$queryRaw<any[]>`
-            SELECT 
-                p.id, 
-                p.title, 
-                p.text, 
-                p."createdAt", 
-                p."updatedAt", 
-                p."userClerkId",
-                u.username,
-                (SELECT COUNT(*)::int FROM "Like" l WHERE l."postId" = p.id) as "likesCount",
-                (SELECT COUNT(*)::int FROM "Comment" c WHERE c."postId" = p.id) as "commentsCount",
-                ${currentUserId
-                            ? prisma.$queryRaw`EXISTS(SELECT 1 FROM "Like" l WHERE l."postId" = p.id AND l."userClerkId" = ${currentUserId})`
-                            : prisma.$queryRaw`false`} as "isLiked",
-                ${currentUserId
-                            ? prisma.$queryRaw`EXISTS(SELECT 1 FROM "Bookmark" b WHERE b."postId" = p.id AND b."userClerkId" = ${currentUserId})`
-                            : prisma.$queryRaw`false`} as "isBookMarked",
-                1 - (p.vector <=> ${vectorString}::vector) as similarity
-            FROM "Post" p
-            JOIN "User" u ON p."userClerkId" = u."clerkId"
-            WHERE p.vector IS NOT NULL
-            ORDER BY p.vector <=> ${vectorString}::vector ASC
-            LIMIT ${limit + 1} OFFSET ${offset};
-        `;
+                    //const posts = await prisma.$queryRaw<any[]>`
+                    const isLikedExpr = currentUserId
+                        ? db.raw.sql`EXISTS(SELECT 1 FROM "Like" l WHERE l."postId" = p.id AND l."userClerkId" = ${currentUserId})`
+                        : db.raw.sql`false`;
 
+                    const isBookMarkedExpr = currentUserId
+                        ? db.raw.sql`EXISTS(SELECT 1 FROM "Bookmark" b WHERE b."postId" = p.id AND b."userClerkId" = ${currentUserId})`
+                        : db.raw.sql`false`;
+                    const hasUser = Boolean(currentUserId);
+                    const userIdParam = currentUserId ?? "";
+                    const rawQuery = db.raw.sql`
+  SELECT
+    p.id,
+    p.title,
+    p.text,
+    p."createdAt",
+    p."updatedAt",
+    p."userClerkId",
+    u.username,
+    (SELECT COUNT(*)::int FROM "Like" l WHERE l."postId" = p.id) AS "likesCount",
+    (SELECT COUNT(*)::int FROM "Comment" c WHERE c."postId" = p.id) AS "commentsCount",
+    CASE
+      WHEN ${hasUser} THEN EXISTS(
+        SELECT 1 FROM "Like" l
+        WHERE l."postId" = p.id AND l."userClerkId" = ${userIdParam}
+      )
+      ELSE false
+    END AS "isLiked",
+    CASE
+      WHEN ${hasUser} THEN EXISTS(
+        SELECT 1 FROM "Bookmark" b
+        WHERE b."postId" = p.id AND b."userClerkId" = ${userIdParam}
+      )
+      ELSE false
+    END AS "isBookMarked",
+    1 - (p.vector <=> ${vectorString}::vector) AS similarity
+  FROM "Post" p
+  JOIN "User" u ON p."userClerkId" = u."clerkId"
+  WHERE p.vector IS NOT NULL
+  ORDER BY p.vector <=> ${vectorString}::vector ASC
+  LIMIT ${limit + 1} OFFSET ${offset}
+`
+                        .returnsRow({
+                            id: "pg/text@1",
+                            title: "pg/text@1",
+                            text: "pg/text@1",
+                            createdAt: "pg/timestamptz-date@1",
+                            updatedAt: "pg/timestamptz-date@1",
+                            userClerkId: "pg/text@1",
+                            username: "pg/text@1",
+                            likesCount: "pg/int4@1",
+                            commentsCount: "pg/int4@1",
+                            isLiked: "pg/bool@1",
+                            isBookMarked: "pg/bool@1",
+                            similarity: "pg/float8@1",
+                        })
+                        .build();
+                    const posts = await db.query(rawQuery);
                     const hasMore = posts.length > limit;
                     if (hasMore) posts.pop();
 
@@ -90,93 +128,121 @@ export async function fetchPosts({ page, limit, filters, currentUserId, query }:
                     }
 
                     try {
-                        const viewedEntries = await prisma.viewedPost.findMany({
-                            skip: (page - 1) * limit,
-                            take: limit + 1,
-                            orderBy: { createdAt: 'desc' },
-                            where: { userClerkId: currentUserId },
-                            include: {
-                                post: {
-                                    include: {
-                                        _count: { select: { likes: true, comments: true } },
-                                        // likes: currentUserId ? {
-                                        //     where: { userClerkId: currentUserId },
-                                        //     select: { userClerkId: true }
-                                        // } : false,
-                                        user: { select: { username: true } },
-                                        // bookmarks: currentUserId ? {
-                                        //     where: { userClerkId: currentUserId },
-                                        //     select: { userClerkId: true }
-                                        // } : false,
-                                    }
-                                }
-                            }
-                        });
+                        // const viewedEntries = await prisma.viewedPost.findMany({
+                        //     skip: (page - 1) * limit,
+                        //     take: limit + 1,
+                        //     orderBy: { createdAt: 'desc' },
+                        //     where: { userClerkId: currentUserId },
+                        //     include: {
+                        //         post: {
+                        //             include: {
+                        //                 _count: { select: { likes: true, comments: true } },
+                        //                 // likes: currentUserId ? {
+                        //                 //     where: { userClerkId: currentUserId },
+                        //                 //     select: { userClerkId: true }
+                        //                 // } : false,
+                        //                 user: { select: { username: true } },
+                        //                 // bookmarks: currentUserId ? {
+                        //                 //     where: { userClerkId: currentUserId },
+                        //                 //     select: { userClerkId: true }
+                        //                 // } : false,
+                        //             }
+                        //         }
+                        //     }
+                        // });
+                        const viewedEntries = await db.orm.public.ViewedPost
+                            .where({ userClerkId: currentUserId })
+                            .orderBy((v) => v.createdAt.desc())
+                            .offset((page - 1) * limit)
+                            .limit(limit + 1)
+                            .all();
 
                         const hasMore = viewedEntries.length > limit;
-                        if (hasMore) viewedEntries.pop();
-
-                        const formattedPosts = viewedEntries.map((entry) => {
-                            const post = entry.post;
-                            return {
-                                ...post,
-                                //isLiked: post.likes ? post.likes.length > 0 : false,
-                                likesCount: post._count.likes,
-                                commentsCount: post._count.comments,
-
-                            };
-                        });
-
+                        const pageEntries = hasMore ? viewedEntries.slice(0, limit) : viewedEntries;
                         const nextPage = hasMore ? page + 1 : null;
+
+                        const postIds = pageEntries.map((entry) => entry.postId);
+                        if (postIds.length === 0) {
+                            return { posts: [], nextPage: null };
+                        }
+
+                        const posts = await db.orm.public.Post
+                            .where((p) => p.id.in(postIds))
+                            .all();
+
+                        // Fetch usernames if needed
+                        const userClerkIds = [...new Set(posts.map((p) => p.userClerkId))];
+                        const users = await db.orm.public.User
+                            .where((u) => u.clerkId.in(userClerkIds))
+                            .all();
+
+                        const userMap = new Map(users.map((u) => [u.clerkId, u.username]));
+
+                        // Preserve viewed order
+                        const postMap = new Map(posts.map((p) => [p.id, p]));
+                        const formattedPosts = pageEntries
+                            .map((entry) => {
+                                const post = postMap.get(entry.postId);
+                                if (!post) return null;
+                                return {
+                                    ...post,
+                                    username: userMap.get(post.userClerkId) ?? "",
+                                    likesCount: 0,
+                                    commentsCount: 0,
+                                };
+                            })
+                            .filter((p): p is NonNullable<typeof p> => p !== null);
+
+                        //const nextPage = hasMore ? page + 1 : null;
                         return { posts: formattedPosts, nextPage };
                     } catch (err) {
                         throw new Error((err as Error).message);
                     }
                 }
 
-                let orderByClause: any = { createdAt: 'desc' };
-                let whereClause: any = {};
 
-                if (feedType === "popular") {
-                    orderByClause = { likes: { _count: "desc" } };
-                } else if (feedType === "explore") {
-                    orderByClause = { comments: { _count: 'desc' } };
+
+                let queryBuilder = db.orm.public.Post;
+
+                if (filters?.clerkId) {
+                    queryBuilder = queryBuilder.where({ userClerkId: filters.clerkId });
                 }
 
-                if (filters?.clerkId) { whereClause.userClerkId = filters?.clerkId; }
-                if (filters?.postId) { whereClause.id = filters?.postId; }
+                if (filters?.postId) {
+                    queryBuilder = queryBuilder.where({ id: filters.postId });
+                }
                 if (filters?.feed === "bookmarked") {
                     if (!currentUserId) {
                         return { posts: [], nextPage: null };
                     }
-                    whereClause.bookmarks = {
-                        some: { userClerkId: currentUserId }
-                    };
+
+                    const bookmarks = await db.orm.public.Bookmark
+                        .where({ userClerkId: currentUserId })
+                        .all();
+
+                    const bookmarkedPostIds = bookmarks.map((b) => b.postId);
+                    if (bookmarkedPostIds.length === 0) {
+                        return { posts: [], nextPage: null };
+                    }
+                    queryBuilder = queryBuilder.where((p) => p.id.in(bookmarkedPostIds));
                 }
+                const orderedQuery =
+                    feedType === "popular"
+                        ? queryBuilder.orderBy((p) => p.createdAt.desc()) // replace with relation count if exposed on p in your RC build
+                        : feedType === "explore"
+                            ? queryBuilder.orderBy((p) => p.createdAt.desc()) // replace with relation count if exposed on p in your RC build
+                            : queryBuilder.orderBy((p) => p.createdAt.desc());
 
                 try {
-                    const posts = await prisma.post.findMany({
-                        skip: (page - 1) * limit,
-                        take: limit + 1,
-                        orderBy: orderByClause,
-                        where: whereClause,
-                        include: {
-                            _count: {
-                                select: { likes: true, comments: true }
-                            },
-                            likes: currentUserId ? {
-                                where: { userClerkId: currentUserId },
-                                select: { userClerkId: true }
-                            } : false,
-                            user: { select: { username: true } },
-                            bookmarks: currentUserId ? {
-                                where: { userClerkId: currentUserId },
-                                select: { userClerkId: true }
-                            } : false,
-                        }
-                    });
+                    const rawPosts = await orderedQuery
+                        .offset((page - 1) * limit)
+                        .limit(limit + 1)
+                        .include("likes", (likes) => likes.count())
+                        .include("comments", (comments) => comments.count())
+                        .all();
 
-                    const hasMore = posts.length > limit;
+                    const hasMore = rawPosts.length > limit;
+                    const posts = hasMore ? rawPosts.slice(0, limit) : rawPosts;
 
                     const formattedPosts = posts.map((post) => ({
                         ...post,

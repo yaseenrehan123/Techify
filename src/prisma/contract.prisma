@@ -1,0 +1,72 @@
+// use prisma-8
+types {
+  Embedding384 = pgvector.Vector(384)
+}
+
+model User {
+  clerkId     String       @id
+  email       String       @unique
+  username    String
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @onCreate(now()) @onUpdate(now())
+  posts       Post[]
+  comments    Comment[]
+  likes       Like[]
+  bookmarks   Bookmark[]
+  viewedPosts ViewedPost[]
+}
+
+model Post {
+  id          String        @id @onCreate(uuid())
+  title       String
+  text        String
+  user        User          @relation(fields: [userClerkId], references: [clerkId], onDelete: Cascade)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @onCreate(now()) @onUpdate(now())
+  userClerkId String
+  likes       Like[]
+  comments    Comment[]
+  bookmarks   Bookmark[]
+  viewedPosts ViewedPost[]
+  vector      Embedding384?
+}
+
+model Like {
+  post        Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  postId      String
+  user        User   @relation(fields: [userClerkId], references: [clerkId], onDelete: Cascade)
+  userClerkId String
+
+  @@id([userClerkId, postId])
+}
+
+model Comment {
+  id          String   @id @onCreate(uuid())
+  text        String
+  user        User     @relation(fields: [userClerkId], references: [clerkId])
+  userClerkId String
+  post        Post     @relation(fields: [postId], references: [id])
+  postId      String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @onCreate(now()) @onUpdate(now())
+}
+
+model Bookmark {
+  postId      String
+  post        Post     @relation(fields: [postId], references: [id])
+  user        User     @relation(fields: [userClerkId], references: [clerkId])
+  userClerkId String
+  createdAt   DateTime @default(now())
+
+  @@id([userClerkId, postId])
+}
+
+model ViewedPost {
+  postId      String
+  post        Post     @relation(fields: [postId], references: [id])
+  user        User     @relation(fields: [userClerkId], references: [clerkId])
+  userClerkId String
+  createdAt   DateTime @default(now())
+
+  @@id([userClerkId, postId])
+}

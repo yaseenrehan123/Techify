@@ -93,6 +93,16 @@ export type CommentData = {
     text: string,
     isByUser: boolean
 };
+export type PostFilters = {
+    clerkId?: string,
+    postId?: string,
+    feed: FeedType
+
+}
+export type PaginationParams = {
+    page: number;
+    limit: number;
+}
 //CONTEXTS 
 export type ProfileFloatingContextFields = ComponentActiveState;
 export type DeleteAccountConfirmationContextFields = ComponentActiveState
@@ -153,11 +163,7 @@ export type LikePostFields = {
 export type FetchPostFields = {
     page: number,
     limit: number,
-    filters?: {
-        clerkId?: string,
-        postId?: string,
-        feed: FeedType
-    },
+    filters?: PostFilters,
     currentUserId: string,
     query?: string
 }
@@ -178,6 +184,19 @@ export type GetOrSetCacheFields<T> = {
     key: string,
     ttlSeconds: number,
     fetcher: () => Promise<T>
+}
+//LIB FN PROPS
+export type FetchPostsBySemanticSearchFields = {
+    query: string,
+    page: number,
+    limit: number
+}
+export type FetchFilteredPostsFields = PaginationParams & {
+    currentUserId?: string
+    filters: PostFilters
+}
+export type FetchViewedPostsFields = PaginationParams & {
+    currentUserId?: string
 }
 //RETURN FUNCTION TYPE
 export type PostWithRelations = Awaited<ReturnType<typeof getPostById>>
