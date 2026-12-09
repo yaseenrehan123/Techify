@@ -1,8 +1,11 @@
+import { sql } from "drizzle-orm";
 import { generateEmbedding } from "../ai";
-import { FetchPostsBySemanticSearchFields } from "../types";
-import { db } from "@/src/prisma/db";
-function buildVectorSearchQuery(vectorLiteral: string, limitPlusOne: number, offset: number) {
-    return db.raw.sql`
+import { FetchPostsBySemanticSearchFields, FetchPostsBySemanticSearchReturn, VectorSearchRow } from "../types";
+//import { db } from "@/src/prisma/db";
+//import { db } from "@/src/outdatedDrizzle/db";
+import { db } from "@/src/drizzle/db"
+function buildVectorSearchQuery(vectorLiteral: string, limitPlusOne: number, offset: number): Promise<VectorSearchRow[]> {
+    const result = db.execute<VectorSearchRow>(sql`
     SELECT
       p.id,
       p.title,
@@ -19,31 +22,23 @@ function buildVectorSearchQuery(vectorLiteral: string, limitPlusOne: number, off
     WHERE p.vector IS NOT NULL
     ORDER BY p.vector <=> ${vectorLiteral}::vector ASC
     LIMIT ${limitPlusOne} OFFSET ${offset}
-    `.returnsRow({
-        id: "pg/text@1",
-        title: "pg/text@1",
-        text: "pg/text@1",
-        createdAt: "pg/timestamptz-date@1",
-        updatedAt: "pg/timestamptz-date@1",
-        userClerkId: "pg/text@1",
-        username: "pg/text@1",
-        likesCount: "pg/int4@1",
-        commentsCount: "pg/int4@1",
-        similarity: "pg/float8@1",
-    }).build()
+   `)
+    return result
 }
 
-async function fetchPostsBySemanticSearch({ query, limit, page }: FetchPostsBySemanticSearchFields) {
+export async function fetchPostsBySemanticSearch({ query, limit, page }: FetchPostsBySemanticSearchFields) {
     const embedding = await generateEmbedding(query);
     const vectorLiteral: string = `${embedding.join(",")}`
     const offset = (page - 1) * limit
 
-    const sqlQuery = buildVectorSearchQuery(vectorLiteral, limit + 1, offset);
-    const rows = await db.query(sqlQuery);
+    const rows = await buildVectorSearchQuery(vectorLiteral, limit + 1, offset);
+    //const rows = await db.query(sqlQuery);
+    //const rows = await db.execute(sql`${sqlQuery}`)
 
     const hasMore: boolean = rows.length > 0
     const posts = hasMore ? rows.slice(0, limit) : rows
     const nextPage = hasMore ? page + 1 : null
+
     return {
         posts: posts,
         nextPage: nextPage

@@ -13,6 +13,7 @@ import { InfiniteData } from "@tanstack/react-query";
 import createPostFormSchema from "@/schemas/createPostFormSchema";
 import createCommentFormSchema from "@/schemas/createCommentFormSchema";
 import editCommentFormSchema from "@/schemas/editCommentFormSchema";
+import { fetchPostsBySemanticSearch } from "./posts/searchPosts";
 
 //COMPONENTS
 export type PostContainerProps = {
@@ -193,7 +194,7 @@ export type FetchPostsBySemanticSearchFields = {
 }
 export type FetchFilteredPostsFields = PaginationParams & {
     currentUserId?: string
-    filters: PostFilters
+    filters?: PostFilters
 }
 export type FetchViewedPostsFields = PaginationParams & {
     currentUserId?: string
@@ -202,5 +203,19 @@ export type FetchViewedPostsFields = PaginationParams & {
 export type PostWithRelations = Awaited<ReturnType<typeof getPostById>>
 export type FetchPostsReturn = Awaited<ReturnType<typeof fetchPosts>>
 export type FetchCommentsFromPostReturn = Awaited<ReturnType<typeof fetchCommentsFromPost>>
+export type FetchPostsBySemanticSearchReturn = Awaited<ReturnType<typeof fetchPostsBySemanticSearch>>
 //EQUALIZATION
 //export type EditCommentFormFields = CreateCommentFormFields
+//DB
+export type VectorSearchRow = {
+    id: string;
+    title: string;
+    text: string;
+    createdAt: Date;
+    updatedAt: Date;
+    userClerkId: string;
+    username: string;
+    likesCount: number;
+    commentsCount: number;
+    similarity: number;
+};

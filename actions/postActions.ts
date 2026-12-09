@@ -1,31 +1,48 @@
 "use server";
 import { BookmarkPostFields, CreateCommentFields, CreatePostFields, DeleteCommentFields, EditCommentFields, FeedType, FetchCommentsFromPostFields, FetchPostFields, GetPostByIdFields, LikePostFields, PostUserActionFields, PostWithRelations } from "@/lib/types";
-import prisma from "@/lib/prisma";
+//import prisma from "@/lib/prisma";
 import { Post } from "@/lib/generated/prisma/client";
 import createCommentSchema from "@/schemas/createCommentSchema";
 import { generateEmbedding } from "@/lib/ai";
 import { getOrSetCache } from "@/lib/redis";
 import { cache } from "react";
-import { db } from "@/src/prisma/db"
-
+//import { db } from "@/src/prisma/db"
+//import { db } from "@/src/outdatedDrizzle/db";
+import { db } from "@/src/drizzle/db";
+//import { bookmark, comment, like, posts, users, viewedPosts } from "@/src/outdatedDrizzle/schemaedSchema";
+import { bookmark, comment, like, post, user, viewedPost } from "@/src/drizzle/schema"
+import { and, eq } from "drizzle-orm";
+import { buildPostsCacheKey } from "@/lib/posts/cache";
+import { fetchFilteredPosts, fetchViewedPosts } from "@/lib/posts/feeds";
+import { fetchPostsBySemanticSearch } from "@/lib/posts/searchPosts";
+import { hydrateUserPostFlags } from "@/lib/posts/hydrate";
 export async function createPost(data: CreatePostFields) {
-    const user = await db.orm.public.User.where({ clerkId: data.userClerkId }).first();
-    // const user = await prisma.user.findUnique({
-    //     where: { clerkId: data.userClerkId }
-    // });
-    if (!user) {
+    //const user = await db.orm.public.User.where({ clerkId: data.userClerkId }).first();
+    const rows = await db
+        .select()
+        .from(user)
+        .where(eq(user.clerkId, data.userClerkId))
+        .limit(1)
+    const foundUser = rows[0]
+    if (!foundUser) {
         throw new Error("USER DOES NOT EXIST!")
     }
 
-    const post = await db.orm.public.Post.create({
-        data: data
-    })
-    // const post = await prisma.post.create({
+    const posts = await db.
+        insert(post)
+        .values({
+            title: data.title,
+            text: data.text,
+            userClerkId: data.userClerkId,
+        })
+        .returning();
+    // const post = await db.orm.public.Post.create({
     //     data: data
-    // });
+    // })
 
-    console.log("POST CREATED: ", post);
+    console.log("POST CREATED: ", posts);
 }
+/*
 export async function fetchPosts({ page, limit, filters, currentUserId, query }: FetchPostFields) {
     const trimmedQuery = query?.trim() ?? "";
     const feedType: FeedType = filters?.feed ?? "latest";
@@ -75,7 +92,7 @@ export async function fetchPosts({ page, limit, filters, currentUserId, query }:
     p."userClerkId",
     u.username,
     (SELECT COUNT(*)::int FROM "Like" l WHERE l."postId" = p.id) AS "likesCount",
-    (SELECT COUNT(*)::int FROM "Comment" c WHERE c."postId" = p.id) AS "commentsCount",
+    (SELECT COUNT(*)::int FROM "Comment" c WHERE c."postId" = p.id) AS "commentCount",
     CASE
       WHEN ${hasUser} THEN EXISTS(
         SELECT 1 FROM "Like" l
@@ -106,7 +123,7 @@ export async function fetchPosts({ page, limit, filters, currentUserId, query }:
                             userClerkId: "pg/text@1",
                             username: "pg/text@1",
                             likesCount: "pg/int4@1",
-                            commentsCount: "pg/int4@1",
+                            commentCount: "pg/int4@1",
                             isLiked: "pg/bool@1",
                             isBookMarked: "pg/bool@1",
                             similarity: "pg/float8@1",
@@ -136,13 +153,13 @@ export async function fetchPosts({ page, limit, filters, currentUserId, query }:
                         //     include: {
                         //         post: {
                         //             include: {
-                        //                 _count: { select: { likes: true, comments: true } },
-                        //                 // likes: currentUserId ? {
+                        //                 _count: { select: { like: true, comment: true } },
+                        //                 // like: currentUserId ? {
                         //                 //     where: { userClerkId: currentUserId },
                         //                 //     select: { userClerkId: true }
                         //                 // } : false,
                         //                 user: { select: { username: true } },
-                        //                 // bookmarks: currentUserId ? {
+                        //                 // bookmark: currentUserId ? {
                         //                 //     where: { userClerkId: currentUserId },
                         //                 //     select: { userClerkId: true }
                         //                 // } : false,
@@ -188,7 +205,7 @@ export async function fetchPosts({ page, limit, filters, currentUserId, query }:
                                     ...post,
                                     username: userMap.get(post.userClerkId) ?? "",
                                     likesCount: 0,
-                                    commentsCount: 0,
+                                    commentCount: 0,
                                 };
                             })
                             .filter((p): p is NonNullable<typeof p> => p !== null);
@@ -216,11 +233,11 @@ export async function fetchPosts({ page, limit, filters, currentUserId, query }:
                         return { posts: [], nextPage: null };
                     }
 
-                    const bookmarks = await db.orm.public.Bookmark
+                    const bookmark = await db.orm.public.Bookmark
                         .where({ userClerkId: currentUserId })
                         .all();
 
-                    const bookmarkedPostIds = bookmarks.map((b) => b.postId);
+                    const bookmarkedPostIds = bookmark.map((b) => b.postId);
                     if (bookmarkedPostIds.length === 0) {
                         return { posts: [], nextPage: null };
                     }
@@ -237,8 +254,8 @@ export async function fetchPosts({ page, limit, filters, currentUserId, query }:
                     const rawPosts = await orderedQuery
                         .offset((page - 1) * limit)
                         .limit(limit + 1)
-                        .include("likes", (likes) => likes.count())
-                        .include("comments", (comments) => comments.count())
+                        .include("like", (like) => like.count())
+                        .include("comment", (comment) => comment.count())
                         .all();
 
                     const hasMore = rawPosts.length > limit;
@@ -246,13 +263,13 @@ export async function fetchPosts({ page, limit, filters, currentUserId, query }:
 
                     const formattedPosts = posts.map((post) => ({
                         ...post,
-                        // isLiked: post.likes ? post.likes.length > 0 : false,
-                        likesCount: post._count.likes,
-                        commentsCount: post._count.comments,
-                        // likes: undefined,
+                        // isLiked: post.like ? post.like.length > 0 : false,
+                        likesCount: post._count.like,
+                        commentCount: post._count.comment,
+                        // like: undefined,
                         // _count: undefined,
                         // username: post.user.username,
-                        // isBookMarked: post.bookmarks ? post.bookmarks.length > 0 : false
+                        // isBookMarked: post.bookmark ? post.bookmark.length > 0 : false
                     }));
 
                     if (hasMore) {
@@ -280,7 +297,7 @@ export async function fetchPosts({ page, limit, filters, currentUserId, query }:
         }
 
         const postIds = cachedPayload.posts.map((p: any) => p.id);
-        const [userLikes, userBookmarks] = await Promise.all([
+        const [userLikes, userBookmark] = await Promise.all([
             prisma.like.findMany({
                 where: { userClerkId: currentUserId, postId: { in: postIds } },
                 select: { postId: true },
@@ -291,7 +308,7 @@ export async function fetchPosts({ page, limit, filters, currentUserId, query }:
             }),
         ]);
         const likedSet = new Set(userLikes.map((l) => l.postId));
-        const bookmarkedSet = new Set(userBookmarks.map((b) => b.postId));
+        const bookmarkedSet = new Set(userBookmark.map((b) => b.postId));
 
         return {
             posts: cachedPayload.posts.map((p: any) => ({
@@ -306,39 +323,117 @@ export async function fetchPosts({ page, limit, filters, currentUserId, query }:
         throw new Error((e as Error).message)
     }
 
-}
+}*/
+export async function fetchPosts({
+    page,
+    limit,
+    filters,
+    currentUserId,
+    query,
+}: FetchPostFields) {
+    const trimmedQuery = query?.trim() ?? "";
+    const feedType: FeedType = filters?.feed ?? "latest";
 
+    if (!trimmedQuery && (feedType === "viewed" || feedType === "bookmarked") && !currentUserId) {
+        return { posts: [], nextPage: null };
+    }
+
+    const cacheKey = buildPostsCacheKey({
+        filters,
+        trimmedQuery,
+        limit,
+        page,
+    });
+
+    try {
+        const cachedPayload = await getOrSetCache({
+            key: cacheKey,
+            ttlSeconds: 300,
+            fetcher: async () => {
+                if (trimmedQuery) {
+                    return fetchPostsBySemanticSearch({ query: trimmedQuery, page, limit });
+                }
+
+                if (feedType === "viewed") {
+                    return fetchViewedPosts({ currentUserId, page, limit });
+                }
+
+                return fetchFilteredPosts({
+                    filters,
+                    currentUserId,
+                    page,
+                    limit,
+                });
+            },
+        });
+
+        const posts = await hydrateUserPostFlags(cachedPayload.posts, currentUserId);
+
+        return {
+            posts,
+            nextPage: cachedPayload.nextPage,
+        };
+    } catch (err) {
+        throw new Error("Failed to fetch posts", { cause: err });
+    }
+}
 export async function likePost({ clerkId, postId }: LikePostFields) {
     if (!clerkId || !postId) {
         throw new Error(`CLERK ID OR POST ID NULL! ${clerkId} , ${postId}`)
     }
     try {
-        const existingLike = await prisma.like.findUnique({
-            where: {
-                userClerkId_postId: {
-                    userClerkId: clerkId,
-                    postId: postId,
-                }
-            }
-        });
+        const rows = await db.
+            select()
+            .from(like)
+            .where(
+                and(
+                    eq(like.userClerkId, clerkId),
+                    eq(like.postId, postId)
+                )
+            )
+            .limit(1)
+        const existingLike = rows[0] ?? null
+        // const existingLike = await prisma.like.findUnique({
+        //     where: {
+        //         userClerkId_postId: {
+        //             userClerkId: clerkId,
+        //             postId: postId,
+        //         }
+        //     }
+        // });
         if (existingLike) {
-            await prisma.like.delete({
-                where: {
-                    userClerkId_postId: {
-                        userClerkId: clerkId,
-                        postId: postId,
-                    }
-                }
-            });
+            await db
+                .delete(like)
+                .where(
+                    and(
+                        eq(like.userClerkId, clerkId),
+                        eq(like.postId, postId)
+                    )
+                )
+
+            // await prisma.like.delete({
+            //     where: {
+            //         userClerkId_postId: {
+            //             userClerkId: clerkId,
+            //             postId: postId,
+            //         }
+            //     }
+            // });
             return { isLiked: false }
         }
 
-        const like = await prisma.like.create({
-            data: {
+        await db
+            .insert(like)
+            .values({
                 userClerkId: clerkId,
                 postId: postId
-            }
-        });
+            })
+        // const like = await prisma.like.create({
+        //     data: {
+        //         userClerkId: clerkId,
+        //         postId: postId
+        //     }
+        // });
 
         return { isLiked: true }
     }
@@ -358,17 +453,36 @@ export async function getPostById({ currentUserId, postId }: GetPostByIdFields) 
             key: cacheKey,
             ttlSeconds: 300,
             fetcher: async () => {
-                const post = await prisma.post.findUnique({
+                const post = db.query.post.findFirst({
                     where: { id: postId },
-                    include: {
-                        _count: {
-                            select: { likes: true, comments: true }
+                    with: {
+                        user: {
+                            columns: {
+                                username: true
+                            }
                         },
-                        // likes: currentUserId ? { where: { userClerkId: currentUserId }, select: { userClerkId: true } } : false,
-                        user: { select: { username: true } },
-                        //  bookmarks: currentUserId ? { where: { userClerkId: currentUserId }, select: { userClerkId: true } } : false
+                        // likes: {
+                        //     columns: {}
+                        // }
+                    },
+                    extras: {
+                        likesCount: () => db.$count(like, eq(like.postId, postId)),
+                        commentsCount: () => db.$count(comment, eq(comment.postId, postId))
                     }
                 });
+
+
+                // const post = await prisma.post.findUnique({
+                //     where: { id: postId },
+                //     include: {
+                //         _count: {
+                //             select: { like: true, comment: true }
+                //         },
+                //         // like: currentUserId ? { where: { userClerkId: currentUserId }, select: { userClerkId: true } } : false,
+                //         user: { select: { username: true } },
+                //         //  bookmark: currentUserId ? { where: { userClerkId: currentUserId }, select: { userClerkId: true } } : false
+                //     }
+                // });
                 return post;
             }
         })
@@ -379,14 +493,24 @@ export async function getPostById({ currentUserId, postId }: GetPostByIdFields) 
         let isBookmarked = false
         if (currentUserId) {
             const [userLike, userBookmark] = await Promise.all([
-                prisma.like.findFirst({
+                db.query.like.findFirst({
                     where: { userClerkId: currentUserId, postId: postId },
-                    select: { postId: true }
+                    columns: { postId: true }
                 }),
-                prisma.bookmark.findFirst({
+                db.query.bookmark.findFirst({
                     where: { userClerkId: currentUserId, postId: postId },
-                    select: { postId: true }
-                }),
+                    columns: { postId: true }
+                })
+
+
+                // prisma.like.findFirst({
+                //     where: { userClerkId: currentUserId, postId: postId },
+                //     select: { postId: true }
+                // }),
+                // prisma.bookmark.findFirst({
+                //     where: { userClerkId: currentUserId, postId: postId },
+                //     select: { postId: true }
+                // }),
             ])
             isLiked = Boolean(userLike)
             isBookmarked = Boolean(userBookmark)
@@ -395,14 +519,14 @@ export async function getPostById({ currentUserId, postId }: GetPostByIdFields) 
 
         const formattedPost = {
             ...post,
-            likesCount: post?._count.likes,
-            commentsCount: post?._count.comments,
-            //isLiked: post?.likes ? post.likes.length > 0 : false,
+            likesCount: post?.likesCount,
+            commentCount: post?.commentsCount,
+            //isLiked: post?.like ? post.like.length > 0 : false,
             isLiked: isLiked,
             _count: undefined,
-            likes: undefined,
-            username: post?.user.username,
-            //isBookMarked: post?.bookmarks ? post.bookmarks.length > 0 : false,
+            like: undefined,
+            username: post?.user?.username,
+            //isBookMarked: post?.bookmark ? post.bookmark.length > 0 : false,
             isBookMarked: isBookmarked
         };
 
@@ -428,19 +552,33 @@ export async function createComment(data: CreateCommentFields) {
 
         const { postId, clerkId, text } = parsed.data
 
-        const post = await prisma.post.findUnique({
-            where: { id: postId }
-        });
+        const postRows = await db
+            .select()
+            .from(post)
+            .where(eq(post.id, postId))
+            .limit(1)
+        const foundPosts = postRows[0]
+        // const post = await prisma.post.findUnique({
+        //     where: { id: postId }
+        // });
 
-        if (!post) { throw new Error(`POST DOES NOT EXIST! ${postId}`) }
+        if (!foundPosts) { throw new Error(`POST DOES NOT EXIST! ${postId}`) }
 
-        const comment = await prisma.comment.create({
-            data: {
+        await db
+            .insert(comment)
+            .values({
                 userClerkId: clerkId,
                 postId: postId,
                 text: text
-            }
-        });
+            })
+        // .returning()
+        // const comment = await prisma.comment.create({
+        //     data: {
+        //         userClerkId: clerkId,
+        //         postId: postId,
+        //         text: text
+        //     }
+        // });
     }
     catch (err) {
         throw new Error((err as Error).message)
@@ -448,27 +586,45 @@ export async function createComment(data: CreateCommentFields) {
 }
 
 export async function fetchCommentsFromPost({ page, limit, postId, userId }: FetchCommentsFromPostFields) {
-    const cacheKey: string = `postComments:${postId}:page=${page}:limit=${limit}`
+    const cacheKey: string = `postComment:${postId}:page=${page}:limit=${limit}`
     try {
         const cachedPayload = await getOrSetCache({
             key: cacheKey,
             ttlSeconds: 300,
             fetcher: async () => {
-                const comments = await prisma.comment.findMany({
+                const comments = await db.query.comment.findMany({
                     where: { postId: postId },
-                    skip: (page - 1) * limit,
-                    take: limit + 1,
                     orderBy: {
                         createdAt: "desc"
                     },
-                    include: {
+                    with: {
                         user: {
-                            select: { clerkId: true, username: true }
+                            columns: {
+                                clerkId: true,
+                                username: true
+                            }
                         }
-                    }
+                    },
+                    offset: Math.max(0, (page - 1) * limit),
+                    limit: limit + 1,
+                })
+                // const comment = await prisma.comment.findMany({
+                //     where: { postId: postId },
+                //     skip: (page - 1) * limit,
+                //     take: limit + 1,
+                //     orderBy: {
+                //         createdAt: "desc"
+                //     },
+                //     include: {
+                //         user: {
+                //             select: { clerkId: true, username: true }
+                //         }
+                //     }
 
-                });
-
+                // });
+                if (!comments) {
+                    return { comments: [], nextPage: null }
+                }
                 const hasMore = comments.length > limit
                 if (hasMore) {
                     comments.pop()
@@ -476,18 +632,19 @@ export async function fetchCommentsFromPost({ page, limit, postId, userId }: Fet
 
                 const nextPage = hasMore ? page + 1 : null
 
-                const formattedComments = comments.map((comment) => ({
+                const formattedComment = comments.map((comment) => ({
                     ...comment,
-                    username: comment.user.username,
+                    username: comment.user?.username,
                 }));
 
-                return { comments: formattedComments, nextPage }
+                return { comments: formattedComment, nextPage }
             }
         })
         const commentsForUser = cachedPayload.comments.map((comment) => ({
             ...comment,
-            isByUser: comment.user.clerkId === userId,
-            user: undefined
+            isByUser: comment.user?.clerkId === userId,
+            username: comment.username ?? "",
+            user: undefined,
         }))
         return {
             comments: commentsForUser,
@@ -503,16 +660,32 @@ export async function editComment({ clerkId, commentId, text }: EditCommentField
     if (!clerkId || !commentId) {
         throw new Error(`Clerk Id Or Comment Id Is Null! ClerkId:${clerkId} CommentId:${commentId}`)
     };
-    const comment = await prisma.comment.findUnique({ where: { id: commentId, userClerkId: clerkId } })
-    if (!comment) {
+    const commentRows = await db
+        .select()
+        .from(comment)
+        .where(
+            and(
+                eq(comment.id, commentId),
+                eq(comment.userClerkId, clerkId)
+            )
+        ).limit(1)
+    const foundComment = commentRows[0]
+    // const comment = await prisma.comment.findUnique({ where: { id: commentId, userClerkId: clerkId } })
+    if (!foundComment) {
         throw new Error(`Comment Not Found! ClerkId:${clerkId} CommentId:${commentId}`)
     }
-    await prisma.comment.update({
-        where: { id: comment.id },
-        data: {
+    await db
+        .update(comment)
+        .set({
             text: text
-        }
-    });
+        })
+        .where(eq(comment.id, comment.id))
+    // await prisma.comment.update({
+    //     where: { id: comment.id },
+    //     data: {
+    //         text: text
+    //     }
+    // });
 }
 
 export async function toggleBookmark({ clerkId, postId }: BookmarkPostFields) {
@@ -521,24 +694,49 @@ export async function toggleBookmark({ clerkId, postId }: BookmarkPostFields) {
     }
 
     try {
-        const existingBookmark = await prisma.bookmark.findUnique({
-            where: {
-                userClerkId_postId: { userClerkId: clerkId, postId }
-            }
-        });
+        const existingBookmarkRows = await db
+            .select()
+            .from(bookmark)
+            .where(
+                and(
+                    eq(bookmark.userClerkId, clerkId),
+                    eq(bookmark.postId, postId)
+                )
+            )
+            .limit(1)
+        const existingBookmark = existingBookmarkRows[0]
+        // const existingBookmark = await prisma.bookmark.findUnique({
+        //     where: {
+        //         userClerkId_postId: { userClerkId: clerkId, postId }
+        //     }
+        // });
 
         if (existingBookmark) {
-            await prisma.bookmark.delete({
-                where: {
-                    userClerkId_postId: { userClerkId: clerkId, postId }
-                }
-            });
+            await db
+                .delete(comment)
+                .where(
+                    and(
+                        eq(comment.userClerkId, clerkId),
+                        eq(comment.postId, postId)
+                    )
+                )
+            // await prisma.bookmark.delete({
+            //     where: {
+            //         userClerkId_postId: { userClerkId: clerkId, postId }
+            //     }
+            // });
             return { isBookmarked: false };
         }
 
-        await prisma.bookmark.create({
-            data: { userClerkId: clerkId, postId }
-        });
+        await db.
+            insert(bookmark)
+            .values({
+                userClerkId: clerkId,
+                postId: postId
+            })
+        // await prisma.bookmark.create({
+        //     data: { userClerkId: clerkId, postId }
+        // });
 
         return { isBookmarked: true };
     } catch (err) {
@@ -553,28 +751,56 @@ export async function addToViewedPosts({ clerkId, postId }: PostUserActionFields
     try {
         // Ensure the User record exists before referencing userClerkId
         // Replace 'user' with proper values if available, or fetch from Clerk SDK on the server
-        await prisma.user.upsert({
-            where: { clerkId },
-            update: {},
-            create: {
-                clerkId,
-                email: `${clerkId}@placeholder.com`, // Adjust to your user's email flow
-                username: `user_${clerkId.slice(-6)}`,
-            },
-        });
+        const usersRow = await db
+            .select()
+            .from(user)
+            .where(eq(user.clerkId, clerkId))
+            .limit(1)
+        const foundUser = usersRow[0]
+        if (foundUser) {
+            console.log("User Does Not Esxist In addToViewedPosts. No History Maintained!")
+            return
+        }
+        // await db
+        //     .insert(users)
+        //     .values({
+        //         clerkId,
+        //         email: `${clerkId}@placeholder.com`,
+        //         username: `user_${clerkId.slice(-6)}`
+        //     })
+        //     .onConflictDoNothing({
+        //         target: users.clerkId
+        //     })
+        // await prisma.user.upsert({
+        //     where: { clerkId },
+        //     update: {},
+        //     create: {
+        //         clerkId,
+        //         email: `${clerkId}@placeholder.com`, // Adjust to your user's email flow
+        //         username: `user_${clerkId.slice(-6)}`,
+        //     },
+        // });
 
-        const saved = await prisma.viewedPost.upsert({
-            where: {
-                userClerkId_postId: { userClerkId: clerkId, postId }
-            },
-            update: {
-                createdAt: new Date()
-            },
-            create: {
+        const saved = db
+            .insert(viewedPost)
+            .values({
                 userClerkId: clerkId,
                 postId: postId
-            }
-        });
+            })
+            .returning()
+
+        // const saved = await prisma.viewedPost.upsert({
+        //     where: {
+        //         userClerkId_postId: { userClerkId: clerkId, postId }
+        //     },
+        //     update: {
+        //         createdAt: new Date()
+        //     },
+        //     create: {
+        //         userClerkId: clerkId,
+        //         postId: postId
+        //     }
+        // });
 
         return { success: true, saved };
     } catch (err) {
@@ -586,8 +812,16 @@ export async function deleteComment({ clerkId, commentId }: DeleteCommentFields)
     if (!clerkId || !commentId) {
         throw new Error(`ClerkId Or CommentId is null! ${clerkId} ${commentId}`);
     }
-    await prisma.comment.delete({
-        where: { userClerkId: clerkId, id: commentId }
-    });
+    await db
+        .delete(comment)
+        .where(
+            and(
+                eq(comment.userClerkId, clerkId),
+                eq(comment.id, commentId)
+            )
+        )
+    // await prisma.comment.delete({
+    //     where: { userClerkId: clerkId, id: commentId }
+    // });
 
 }

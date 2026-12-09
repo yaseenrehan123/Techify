@@ -1,11 +1,14 @@
 import { NextApiRequest, NextApiResponse } from "next";
 import { Webhook } from "svix";
 import { WebhookEvent } from "@clerk/nextjs/server";
-import prisma from "@/lib/prisma";
+//import prisma from "@/lib/prisma";
 import { generateFromEmail } from "unique-username-generator";
 import { headers } from "next/headers";
 import { verifyWebhook } from "@clerk/nextjs/webhooks";
 import { NextRequest } from "next/server";
+import { db } from "@/src/outdatedDrizzle/db";
+import { users } from "@/src/outdatedDrizzle/schemaedSchema";
+import { eq } from "drizzle-orm";
 export async function POST(req: NextRequest) {
     if (req.method !== "POST") {
         return Response.json({
@@ -83,9 +86,18 @@ export async function POST(req: NextRequest) {
         //console.log("CLERK DATA:", data);
         console.log("CLERK REQUEST RECEIVED!");
 
-        const existingUser = await prisma.user.findUnique({
-            where: { clerkId: data.id }
-        });
+        if (!data.id) {
+            throw new Error("Missing User Id In Clerk Webhook")
+        }
+        const existingUserRows = await db
+            .select()
+            .from(users)
+            .where(eq(users.clerkId, data.id))
+            .limit(1)
+        const existingUser = existingUserRows[0]
+        // const existingUser = await prisma.user.findUnique({
+        //     where: { clerkId: data.id }
+        // });
         if (existingUser) {
             console.error("A USER ALREADY EXISTS!", existingUser);
             return Response.json({
@@ -118,13 +130,20 @@ export async function POST(req: NextRequest) {
                 rawUsername ||
                 (email ? generateFromEmail(email, { randomDigits: 4 }) : `user_${data.id.slice(-6)}`);
 
-            const newUser = await prisma.user.create({
-                data: {
-                    clerkId: data.id!,
+            const newUser = await db
+                .insert(users)
+                .values({
+                    clerkId: data.id,
                     username: username,
                     email: email
-                }
-            });
+                })
+            // const newUser = await prisma.user.create({
+            //     data: {
+            //         clerkId: data.id!,
+            //         username: username,
+            //         email: email
+            //     }
+            // });
             console.log("NEW USER:", newUser)
         }
 
