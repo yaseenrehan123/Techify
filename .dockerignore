@@ -1,0 +1,6 @@
+node_modules
+.next
+Out
+Dist
+.git
+.env*.local

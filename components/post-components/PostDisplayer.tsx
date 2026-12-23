@@ -1,14 +1,14 @@
 "use client";
 import React from 'react'
 import PostContainer from './PostContainer';
-import { PostsDisplayerProps } from '@/lib/types'
+import { PostObject, PostsDisplayerProps } from '@/lib/types'
 
 const PostDisplayer = ({ data }: PostsDisplayerProps) => {
     return (
         <div className='w-full min-h-10 flex flex-col items-center gap-2'>
             {data.pages.map((page, pageIndex) => (
                 <React.Fragment key={pageIndex}>
-                    {page.posts.map((post) => (
+                    {page.posts.map((post: PostObject) => (
                         <PostContainer
                             key={post.id}
                             id={post.id}

@@ -13,6 +13,8 @@ import { InfiniteData } from "@tanstack/react-query";
 import createPostFormSchema from "@/schemas/createPostFormSchema";
 import createCommentFormSchema from "@/schemas/createCommentFormSchema";
 import editCommentFormSchema from "@/schemas/editCommentFormSchema";
+import { fetchPostsBySemanticSearch } from "./posts/searchPosts";
+import { post } from "@/src/drizzle/schema";
 
 //COMPONENTS
 export type PostContainerProps = {
@@ -93,6 +95,16 @@ export type CommentData = {
     text: string,
     isByUser: boolean
 };
+export type PostFilters = {
+    clerkId?: string,
+    postId?: string,
+    feed: FeedType
+
+}
+export type PaginationParams = {
+    page: number;
+    limit: number;
+}
 //CONTEXTS 
 export type ProfileFloatingContextFields = ComponentActiveState;
 export type DeleteAccountConfirmationContextFields = ComponentActiveState
@@ -153,11 +165,7 @@ export type LikePostFields = {
 export type FetchPostFields = {
     page: number,
     limit: number,
-    filters?: {
-        clerkId?: string,
-        postId?: string,
-        feed: FeedType
-    },
+    filters?: PostFilters,
     currentUserId: string,
     query?: string
 }
@@ -173,9 +181,72 @@ export type DeleteCommentFields = {
     clerkId: string,
     commentId: string,
 }
+export type EnsureUserInDbFields = {
+    clerkId: string
+}
+//FUNCTION PROPS 
+export type GetOrSetCacheFields<T> = {
+    key: string,
+    ttlSeconds: number,
+    fetcher: () => Promise<T>
+}
+//LIB FN PROPS
+export type FetchPostsBySemanticSearchFields = {
+    query: string,
+    page: number,
+    limit: number
+}
+export type FetchFilteredPostsFields = PaginationParams & {
+    currentUserId?: string
+    filters?: PostFilters
+}
+export type FetchViewedPostsFields = PaginationParams & {
+    currentUserId?: string
+}
 //RETURN FUNCTION TYPE
 export type PostWithRelations = Awaited<ReturnType<typeof getPostById>>
 export type FetchPostsReturn = Awaited<ReturnType<typeof fetchPosts>>
 export type FetchCommentsFromPostReturn = Awaited<ReturnType<typeof fetchCommentsFromPost>>
+export type FetchPostsBySemanticSearchReturn = Awaited<ReturnType<typeof fetchPostsBySemanticSearch>>
 //EQUALIZATION
 //export type EditCommentFormFields = CreateCommentFormFields
+//DB
+export type VectorSearchRow = {
+    id: string;
+    title: string;
+    text: string;
+    createdAt: Date;
+    updatedAt: Date;
+    userClerkId: string;
+    username: string;
+    likesCount: number;
+    commentsCount: number;
+    similarity: number;
+};
+export type PostRow = typeof post.$inferSelect
+
+//DB COMPOUND TYPES
+export type PostObject = PostRow & {
+    isLiked: boolean,
+    isBookMarked: boolean,
+    likesCount: number,
+    commentsCount: number,
+    createdAtString: string,
+    username: string
+}
+
+export type FeedPostItem = PostRow & {
+    username: string;
+    likesCount: number;
+    commentsCount: number;
+};
+
+export type SemanticPostItem = FeedPostItem & {
+    similarity: number;
+};
+
+export type HydratedPost<T extends FeedPostItem = FeedPostItem> = T & {
+    isLiked: boolean;
+    isBookMarked: boolean;
+    createdAtString: string;
+};

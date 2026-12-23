@@ -1,0 +1,1090 @@
+{
+  "type": "base",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "5200876d-8bcb-48fb-9c16-97319b18f20b",
+  "prevIds": [
+    "00000000-0000-0000-0000-000000000000"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "_prisma_migrations"
+      ],
+      "writes": [
+        "s|tbl|public._prisma_migrations",
+        "n|tbl|public._prisma_migrations",
+        "e|tbl|public._prisma_migrations",
+        "n|rel|public._prisma_migrations",
+        "n|type|public._prisma_migrations",
+        "n|rel|public._prisma_migrations_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "Bookmark"
+      ],
+      "writes": [
+        "s|tbl|public.Bookmark",
+        "n|tbl|public.Bookmark",
+        "e|tbl|public.Bookmark",
+        "n|rel|public.Bookmark",
+        "n|type|public.Bookmark",
+        "n|rel|public.Bookmark_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "Comment"
+      ],
+      "writes": [
+        "s|tbl|public.Comment",
+        "n|tbl|public.Comment",
+        "e|tbl|public.Comment",
+        "n|rel|public.Comment",
+        "n|type|public.Comment",
+        "n|rel|public.Comment_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "Like"
+      ],
+      "writes": [
+        "s|tbl|public.Like",
+        "n|tbl|public.Like",
+        "e|tbl|public.Like",
+        "n|rel|public.Like",
+        "n|type|public.Like",
+        "n|rel|public.Like_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "Post"
+      ],
+      "writes": [
+        "s|tbl|public.Post",
+        "n|tbl|public.Post",
+        "e|tbl|public.Post",
+        "n|rel|public.Post",
+        "n|type|public.Post",
+        "n|rel|public.Post_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "User"
+      ],
+      "writes": [
+        "s|tbl|public.User",
+        "n|tbl|public.User",
+        "e|tbl|public.User",
+        "n|rel|public.User",
+        "n|type|public.User",
+        "n|rel|public.User_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "ViewedPost"
+      ],
+      "writes": [
+        "s|tbl|public.ViewedPost",
+        "n|tbl|public.ViewedPost",
+        "e|tbl|public.ViewedPost",
+        "n|rel|public.ViewedPost",
+        "n|type|public.ViewedPost",
+        "n|rel|public.ViewedPost_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "User",
+        "User_email_key"
+      ],
+      "writes": [
+        "s|idx|public.User_email_key",
+        "n|idx|public.User_email_key",
+        "e|idx|public.User_email_key",
+        "n|rel|public.User_email_key"
+      ],
+      "reads": [
+        "n|tbl|public.User",
+        "n|sch|public",
+        "n|col|public.User.email"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "Post"
+      ],
+      "writes": [
+        "s|fk|public.Post.Post_userClerkId_fkey",
+        "n|fk|public.Post.Post_userClerkId_fkey",
+        "e|fk|public.Post.Post_userClerkId_fkey",
+        "n|con|public.Post.Post_userClerkId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.Post",
+        "n|sch|public",
+        "n|tbl|public.User",
+        "n|sch|public",
+        "n|col|public.Post.userClerkId",
+        "n|col|public.User.clerkId",
+        "e|uniqueness|public.User.clerkId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "Like"
+      ],
+      "writes": [
+        "s|fk|public.Like.Like_postId_fkey",
+        "n|fk|public.Like.Like_postId_fkey",
+        "e|fk|public.Like.Like_postId_fkey",
+        "n|con|public.Like.Like_postId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.Like",
+        "n|sch|public",
+        "n|tbl|public.Post",
+        "n|sch|public",
+        "n|col|public.Like.postId",
+        "n|col|public.Post.id",
+        "e|uniqueness|public.Post.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "Like"
+      ],
+      "writes": [
+        "s|fk|public.Like.Like_userClerkId_fkey",
+        "n|fk|public.Like.Like_userClerkId_fkey",
+        "e|fk|public.Like.Like_userClerkId_fkey",
+        "n|con|public.Like.Like_userClerkId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.Like",
+        "n|sch|public",
+        "n|tbl|public.User",
+        "n|sch|public",
+        "n|col|public.Like.userClerkId",
+        "n|col|public.User.clerkId",
+        "e|uniqueness|public.User.clerkId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "Comment"
+      ],
+      "writes": [
+        "s|fk|public.Comment.Comment_postId_fkey",
+        "n|fk|public.Comment.Comment_postId_fkey",
+        "e|fk|public.Comment.Comment_postId_fkey",
+        "n|con|public.Comment.Comment_postId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.Comment",
+        "n|sch|public",
+        "n|tbl|public.Post",
+        "n|sch|public",
+        "n|col|public.Comment.postId",
+        "n|col|public.Post.id",
+        "e|uniqueness|public.Post.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "Comment"
+      ],
+      "writes": [
+        "s|fk|public.Comment.Comment_userClerkId_fkey",
+        "n|fk|public.Comment.Comment_userClerkId_fkey",
+        "e|fk|public.Comment.Comment_userClerkId_fkey",
+        "n|con|public.Comment.Comment_userClerkId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.Comment",
+        "n|sch|public",
+        "n|tbl|public.User",
+        "n|sch|public",
+        "n|col|public.Comment.userClerkId",
+        "n|col|public.User.clerkId",
+        "e|uniqueness|public.User.clerkId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "Bookmark"
+      ],
+      "writes": [
+        "s|fk|public.Bookmark.Bookmark_postId_fkey",
+        "n|fk|public.Bookmark.Bookmark_postId_fkey",
+        "e|fk|public.Bookmark.Bookmark_postId_fkey",
+        "n|con|public.Bookmark.Bookmark_postId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.Bookmark",
+        "n|sch|public",
+        "n|tbl|public.Post",
+        "n|sch|public",
+        "n|col|public.Bookmark.postId",
+        "n|col|public.Post.id",
+        "e|uniqueness|public.Post.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "Bookmark"
+      ],
+      "writes": [
+        "s|fk|public.Bookmark.Bookmark_userClerkId_fkey",
+        "n|fk|public.Bookmark.Bookmark_userClerkId_fkey",
+        "e|fk|public.Bookmark.Bookmark_userClerkId_fkey",
+        "n|con|public.Bookmark.Bookmark_userClerkId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.Bookmark",
+        "n|sch|public",
+        "n|tbl|public.User",
+        "n|sch|public",
+        "n|col|public.Bookmark.userClerkId",
+        "n|col|public.User.clerkId",
+        "e|uniqueness|public.User.clerkId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ViewedPost"
+      ],
+      "writes": [
+        "s|fk|public.ViewedPost.ViewedPost_postId_fkey",
+        "n|fk|public.ViewedPost.ViewedPost_postId_fkey",
+        "e|fk|public.ViewedPost.ViewedPost_postId_fkey",
+        "n|con|public.ViewedPost.ViewedPost_postId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ViewedPost",
+        "n|sch|public",
+        "n|tbl|public.Post",
+        "n|sch|public",
+        "n|col|public.ViewedPost.postId",
+        "n|col|public.Post.id",
+        "e|uniqueness|public.Post.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ViewedPost"
+      ],
+      "writes": [
+        "s|fk|public.ViewedPost.ViewedPost_userClerkId_fkey",
+        "n|fk|public.ViewedPost.ViewedPost_userClerkId_fkey",
+        "e|fk|public.ViewedPost.ViewedPost_userClerkId_fkey",
+        "n|con|public.ViewedPost.ViewedPost_userClerkId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ViewedPost",
+        "n|sch|public",
+        "n|tbl|public.User",
+        "n|sch|public",
+        "n|col|public.ViewedPost.userClerkId",
+        "n|col|public.User.clerkId",
+        "e|uniqueness|public.User.clerkId"
+      ]
+    }
+  ],
+  "ddl": [
+    {
+      "schema": "public",
+      "name": "_prisma_migrations",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "Bookmark",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "Comment",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "Like",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "Post",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "User",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "ViewedPost",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "table": "Post",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "_prisma_migrations",
+      "name": "id",
+      "type": "varchar(36)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Like",
+      "name": "postId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "ViewedPost",
+      "name": "postId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Bookmark",
+      "name": "postId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "clerkId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Comment",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Comment",
+      "name": "text",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Post",
+      "name": "title",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Like",
+      "name": "userClerkId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "email",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "ViewedPost",
+      "name": "userClerkId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "_prisma_migrations",
+      "name": "checksum",
+      "type": "varchar(64)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Bookmark",
+      "name": "userClerkId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "ViewedPost",
+      "name": "createdAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "CURRENT_TIMESTAMP",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "_prisma_migrations",
+      "name": "finished_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "username",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Post",
+      "name": "text",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Comment",
+      "name": "userClerkId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Bookmark",
+      "name": "createdAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "CURRENT_TIMESTAMP",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Comment",
+      "name": "postId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "createdAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "CURRENT_TIMESTAMP",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Post",
+      "name": "createdAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "CURRENT_TIMESTAMP",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "_prisma_migrations",
+      "name": "migration_name",
+      "type": "varchar(255)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Post",
+      "name": "updatedAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "updatedAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "_prisma_migrations",
+      "name": "logs",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Comment",
+      "name": "createdAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "CURRENT_TIMESTAMP",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "_prisma_migrations",
+      "name": "rolled_back_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Post",
+      "name": "userClerkId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "Comment",
+      "name": "updatedAt",
+      "type": "timestamp(3)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "_prisma_migrations",
+      "name": "started_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "_prisma_migrations",
+      "name": "applied_steps_count",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "User_email_key",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null,
+          "isExpression": false,
+          "value": "email"
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "Post",
+      "name": "Post_userClerkId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "userClerkId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "User",
+      "columnsTo": [
+        "clerkId"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "Like",
+      "name": "Like_postId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "postId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "Post",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "Like",
+      "name": "Like_userClerkId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "userClerkId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "User",
+      "columnsTo": [
+        "clerkId"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "Comment",
+      "name": "Comment_postId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "postId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "Post",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "RESTRICT",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "Comment",
+      "name": "Comment_userClerkId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "userClerkId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "User",
+      "columnsTo": [
+        "clerkId"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "RESTRICT",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "Bookmark",
+      "name": "Bookmark_postId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "postId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "Post",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "RESTRICT",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "Bookmark",
+      "name": "Bookmark_userClerkId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "userClerkId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "User",
+      "columnsTo": [
+        "clerkId"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "RESTRICT",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "ViewedPost",
+      "name": "ViewedPost_postId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "postId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "Post",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "RESTRICT",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "ViewedPost",
+      "name": "ViewedPost_userClerkId_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "userClerkId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "User",
+      "columnsTo": [
+        "clerkId"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "RESTRICT",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "_prisma_migrations",
+      "name": "_prisma_migrations_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": true,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "User",
+      "name": "User_pkey",
+      "columns": [
+        "clerkId"
+      ],
+      "nameExplicit": true,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "Post",
+      "name": "Post_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": true,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "Like",
+      "name": "Like_pkey",
+      "columns": [
+        "userClerkId",
+        "postId"
+      ],
+      "nameExplicit": true,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "Comment",
+      "name": "Comment_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": true,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "Bookmark",
+      "name": "Bookmark_pkey",
+      "columns": [
+        "userClerkId",
+        "postId"
+      ],
+      "nameExplicit": true,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "ViewedPost",
+      "name": "ViewedPost_pkey",
+      "columns": [
+        "userClerkId",
+        "postId"
+      ],
+      "nameExplicit": true,
+      "entityType": "pks"
+    }
+  ]
+}
