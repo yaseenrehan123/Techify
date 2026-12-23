@@ -6,8 +6,8 @@ import { generateFromEmail } from "unique-username-generator";
 import { headers } from "next/headers";
 import { verifyWebhook } from "@clerk/nextjs/webhooks";
 import { NextRequest } from "next/server";
-import { db } from "@/src/outdatedDrizzle/db";
-import { users } from "@/src/outdatedDrizzle/schemaedSchema";
+import { db } from "@/src/drizzle/db";
+import { user } from "@/src/drizzle/schema";
 import { eq } from "drizzle-orm";
 export async function POST(req: NextRequest) {
     if (req.method !== "POST") {
@@ -91,8 +91,8 @@ export async function POST(req: NextRequest) {
         }
         const existingUserRows = await db
             .select()
-            .from(users)
-            .where(eq(users.clerkId, data.id))
+            .from(user)
+            .where(eq(user.clerkId, data.id))
             .limit(1)
         const existingUser = existingUserRows[0]
         // const existingUser = await prisma.user.findUnique({
@@ -131,7 +131,7 @@ export async function POST(req: NextRequest) {
                 (email ? generateFromEmail(email, { randomDigits: 4 }) : `user_${data.id.slice(-6)}`);
 
             const newUser = await db
-                .insert(users)
+                .insert(user)
                 .values({
                     clerkId: data.id,
                     username: username,

@@ -14,6 +14,7 @@ import createPostFormSchema from "@/schemas/createPostFormSchema";
 import createCommentFormSchema from "@/schemas/createCommentFormSchema";
 import editCommentFormSchema from "@/schemas/editCommentFormSchema";
 import { fetchPostsBySemanticSearch } from "./posts/searchPosts";
+import { post } from "@/src/drizzle/schema";
 
 //COMPONENTS
 export type PostContainerProps = {
@@ -180,6 +181,9 @@ export type DeleteCommentFields = {
     clerkId: string,
     commentId: string,
 }
+export type EnsureUserInDbFields = {
+    clerkId: string
+}
 //FUNCTION PROPS 
 export type GetOrSetCacheFields<T> = {
     key: string,
@@ -218,4 +222,31 @@ export type VectorSearchRow = {
     likesCount: number;
     commentsCount: number;
     similarity: number;
+};
+export type PostRow = typeof post.$inferSelect
+
+//DB COMPOUND TYPES
+export type PostObject = PostRow & {
+    isLiked: boolean,
+    isBookMarked: boolean,
+    likesCount: number,
+    commentsCount: number,
+    createdAtString: string,
+    username: string
+}
+
+export type FeedPostItem = PostRow & {
+    username: string;
+    likesCount: number;
+    commentsCount: number;
+};
+
+export type SemanticPostItem = FeedPostItem & {
+    similarity: number;
+};
+
+export type HydratedPost<T extends FeedPostItem = FeedPostItem> = T & {
+    isLiked: boolean;
+    isBookMarked: boolean;
+    createdAtString: string;
 };

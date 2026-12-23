@@ -1,8 +1,6 @@
 import { sql } from "drizzle-orm";
 import { generateEmbedding } from "../ai";
-import { FetchPostsBySemanticSearchFields, FetchPostsBySemanticSearchReturn, VectorSearchRow } from "../types";
-//import { db } from "@/src/prisma/db";
-//import { db } from "@/src/outdatedDrizzle/db";
+import { FetchPostsBySemanticSearchFields, VectorSearchRow } from "../types";
 import { db } from "@/src/drizzle/db"
 function buildVectorSearchQuery(vectorLiteral: string, limitPlusOne: number, offset: number): Promise<VectorSearchRow[]> {
     const result = db.execute<VectorSearchRow>(sql`
@@ -32,8 +30,6 @@ export async function fetchPostsBySemanticSearch({ query, limit, page }: FetchPo
     const offset = (page - 1) * limit
 
     const rows = await buildVectorSearchQuery(vectorLiteral, limit + 1, offset);
-    //const rows = await db.query(sqlQuery);
-    //const rows = await db.execute(sql`${sqlQuery}`)
 
     const hasMore: boolean = rows.length > 0
     const posts = hasMore ? rows.slice(0, limit) : rows

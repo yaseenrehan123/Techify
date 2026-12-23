@@ -1,19 +1,20 @@
-import { db } from "@/src/outdatedDrizzle/db";
-import { users } from "@/src/outdatedDrizzle/schemaedSchema";
+import "dotenv/config"; // optional if you want .env loaded automatically
+import { db } from "@/src/drizzle/db";
+import { user } from "@/src/drizzle/schema";
 
-// import prisma from "@/lib/prisma";
 async function main(): Promise<void> {
-    const existingUsers = await db
-        .select()
-        .from(users)
-    //const users = await prisma.user.findMany();
-
-    console.log("USERS: ", existingUsers);
+    const existingUsers = await db.select().from(user);
+    console.log("USERS:", existingUsers);
 }
+
 main()
-    .catch((err: Error) => {
-        throw new Error(err.message)
+    .catch((err: unknown) => {
+        console.error("Full error:", err);
+        if (err && typeof err === "object" && "cause" in err) {
+            console.error("Underlying cause:", (err as { cause: unknown }).cause);
+        }
+        process.exitCode = 1;
     })
     .finally(async () => {
-        await db.$client.end()
+        await db.$client?.end?.();
     });

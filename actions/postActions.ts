@@ -393,6 +393,20 @@ export async function likePost({ clerkId, postId }: LikePostFields) {
             )
             .limit(1)
         const existingLike = rows[0] ?? null
+        console.log("Clerk Id: ", clerkId, "PostId: ", postId);
+        const [targetUser, targetPost] = await Promise.all([
+            db.select({ clerkId: user.clerkId }).from(user).where(eq(user.clerkId, clerkId)).limit(1),
+            db.select({ id: post.id }).from(post).where(eq(post.id, postId)).limit(1),
+        ]);
+
+        if (!targetUser[0]) {
+            throw new Error(`User not found for clerkId: ${clerkId}`);
+        }
+
+        if (!targetPost[0]) {
+            throw new Error(`Post not found for postId: ${postId}`);
+        }
+
         // const existingLike = await prisma.like.findUnique({
         //     where: {
         //         userClerkId_postId: {
@@ -422,12 +436,14 @@ export async function likePost({ clerkId, postId }: LikePostFields) {
             return { isLiked: false }
         }
 
-        await db
+        const newLike = await db
             .insert(like)
             .values({
                 userClerkId: clerkId,
                 postId: postId
             })
+            .returning()
+        console.log("New Like: ", newLike)
         // const like = await prisma.like.create({
         //     data: {
         //         userClerkId: clerkId,
@@ -705,6 +721,7 @@ export async function toggleBookmark({ clerkId, postId }: BookmarkPostFields) {
             )
             .limit(1)
         const existingBookmark = existingBookmarkRows[0]
+        console.log("Existing Bookmark: ", existingBookmark)
         // const existingBookmark = await prisma.bookmark.findUnique({
         //     where: {
         //         userClerkId_postId: { userClerkId: clerkId, postId }
@@ -713,11 +730,11 @@ export async function toggleBookmark({ clerkId, postId }: BookmarkPostFields) {
 
         if (existingBookmark) {
             await db
-                .delete(comment)
+                .delete(bookmark)
                 .where(
                     and(
-                        eq(comment.userClerkId, clerkId),
-                        eq(comment.postId, postId)
+                        eq(bookmark.userClerkId, clerkId),
+                        eq(bookmark.postId, postId)
                     )
                 )
             // await prisma.bookmark.delete({
@@ -728,16 +745,17 @@ export async function toggleBookmark({ clerkId, postId }: BookmarkPostFields) {
             return { isBookmarked: false };
         }
 
-        await db.
+        const newBookmark = await db.
             insert(bookmark)
             .values({
                 userClerkId: clerkId,
                 postId: postId
             })
+            .returning()
         // await prisma.bookmark.create({
         //     data: { userClerkId: clerkId, postId }
         // });
-
+        console.log("Created Bookmark", newBookmark)
         return { isBookmarked: true };
     } catch (err) {
         throw new Error((err as Error).message);
